@@ -1,6 +1,9 @@
 const Hike = require("../models/hike")
 const { Op } = require("sequelize");
 
+const HikeAnalysis = require("../models/hikeAnalysis")
+const { analyzeHike } = require("../services/hikeAnalysisService")
+
 exports.newHike = async (req, res) => {
   try {
     const reqUserId = req.user.id
@@ -72,8 +75,17 @@ exports.newHike = async (req, res) => {
       experienceLevel,
     })
 
+    const analysisResult = analyzeHike(hike)
+
+    const analysis = await HikeAnalysis.create({
+    hikeId: hike.id,
+    difficulty: analysisResult.difficulty,
+    riskLevel: analysisResult.riskLevel,
+    warnings: analysisResult.warnings,
+    })
+
     res.status(201).json({
-      hike: {
+    hike: {
         id: hike.id,
         userId: hike.userId,
         title: hike.title,
@@ -85,7 +97,8 @@ exports.newHike = async (req, res) => {
         durationHours: hike.durationHours,
         experienceLevel: hike.experienceLevel,
         status: hike.status,
-      },
+    },
+    analysis,
     })
   } catch (error) {
     res.status(500).json({ message: error.message })
@@ -97,15 +110,23 @@ exports.getHikeById = async (req, res) => {
         const reqUserId = req.user.id
         const { id } = req.params
         const hike = await Hike.findOne({
-        where: {
-            id,
-            userId: reqUserId,
-            status: {[Op.ne]:  "deleted"}
-        },
-        attributes: {
-            exclude: ["createdAt", "updatedAt"],
-        },
-        })
+            where: {
+                id,
+                userId: reqUserId,
+                status: { [Op.ne]: "deleted" },
+            },
+            attributes: {
+                exclude: ["createdAt", "updatedAt"],
+            },
+            include: [
+                {
+                model: HikeAnalysis,
+                attributes: {
+                    exclude: ["createdAt", "updatedAt"],
+                },
+                },
+            ],
+            })
         if(!hike){
             return res.status(404).json({message: "Hike hasn't been found"})
         }

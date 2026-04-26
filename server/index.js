@@ -17,7 +17,7 @@ app.use("/api/auth", authRoutes)
 app.use("/api/profile", profileRoutes)
 app.use("/api/", hikeRoutes)
 
-sequelize.sync().then(() => {
+sequelize.sync({alter: true}).then(() => {
   console.log("Database synced")
 })
 
