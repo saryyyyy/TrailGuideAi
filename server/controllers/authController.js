@@ -1,6 +1,6 @@
 const bcrypt = require("bcrypt")
 const jwt = require("jsonwebtoken")
-const { User } = require("../models")
+const User = require("../models/user")
 
 exports.register = async (req, res) => {
 
@@ -46,8 +46,9 @@ exports.register = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body
-
+    console.log(email)
     const user = await User.findOne({ where: { email } })
+    console.log("user: "+ user)
     if (!user) {
       return res.status(400).json({ message: "Invalid email or password" })
     }
