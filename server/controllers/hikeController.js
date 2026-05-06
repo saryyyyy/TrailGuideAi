@@ -1,8 +1,176 @@
-const Hike = require("../models/hike")
-const { Op } = require("sequelize");
-
-const HikeAnalysis = require("../models/hikeAnalysis")
+const { Hike, HikeAnalysis, HikeWeather } = require("../models")
+const { Op } = require("sequelize")
 const { analyzeHike } = require("../services/hikeAnalysisService")
+const { getWeatherForHike } = require("../services/weatherService")
+const { resolveLocation } = require("../services/locationService")
+
+const allowedExperienceLevels = ["beginner", "intermediate", "advanced"]
+const allowedStatuses = ["preparing", "started", "finished", "deleted"]
+
+const defaultHikeAttributes = {
+  exclude: ["createdAt", "updatedAt"],
+}
+
+const defaultAnalysisAttributes = {
+  exclude: ["createdAt", "updatedAt"],
+}
+
+const defaultWeatherAttributes = {
+  exclude: ["createdAt", "updatedAt"],
+}
+
+const validateHikeData = ({
+  title,
+  location,
+  hikeStartDate,
+  hikeEndDate,
+  distanceKm,
+  elevationGainM,
+  durationHours,
+  experienceLevel,
+  status,
+}) => {
+  if (
+    !title ||
+    !location ||
+    !hikeStartDate ||
+    !hikeEndDate ||
+    distanceKm === undefined ||
+    elevationGainM === undefined ||
+    durationHours === undefined
+  ) {
+    return "Required data haven't been provided"
+  }
+
+  if (Number(distanceKm) <= 0 || Number(durationHours) <= 0) {
+    return "Distance and duration must be greater than 0"
+  }
+
+  if (Number(elevationGainM) < 0) {
+    return "Elevation gain cannot be negative"
+  }
+
+  if (Number.isNaN(new Date(hikeStartDate).getTime())) {
+    return "Invalid hike start date"
+  }
+
+  if (Number.isNaN(new Date(hikeEndDate).getTime())) {
+    return "Invalid hike end date"
+  }
+
+  if (new Date(hikeEndDate) < new Date(hikeStartDate)) {
+    return "Hike end date cannot be earlier than start date"
+  }
+
+  if (
+    experienceLevel &&
+    !allowedExperienceLevels.includes(experienceLevel)
+  ) {
+    return "Invalid experience level"
+  }
+
+  if (
+    status &&
+    !allowedStatuses.includes(status)
+  ) {
+    return "Invalid hike status"
+  }
+
+  return null
+}
+
+const formatHikeResponse = (hike) => {
+  return {
+    id: hike.id,
+    userId: hike.userId,
+    title: hike.title,
+    location: hike.location,
+    resolvedLocation: hike.resolvedLocation,
+    country: hike.country,
+    latitude: hike.latitude,
+    longitude: hike.longitude,
+    hikeStartDate: hike.hikeStartDate,
+    hikeEndDate: hike.hikeEndDate,
+    distanceKm: hike.distanceKm,
+    elevationGainM: hike.elevationGainM,
+    durationHours: hike.durationHours,
+    experienceLevel: hike.experienceLevel,
+    status: hike.status,
+  }
+}
+
+const upsertHikeWeather = async (hike) => {
+  const weatherData = await getWeatherForHike(hike)
+
+  let weather = await HikeWeather.findOne({
+    where: {
+      hikeId: hike.id,
+    },
+  })
+
+  if (!weather) {
+    weather = await HikeWeather.create({
+      hikeId: hike.id,
+      temperature: weatherData.temperature,
+      windSpeed: weatherData.windSpeed,
+      precipitationProbability: weatherData.precipitationProbability,
+      humidity: weatherData.humidity,
+      condition: weatherData.condition,
+      source: weatherData.source,
+    })
+
+    return weather
+  }
+
+  weather.temperature = weatherData.temperature
+  weather.windSpeed = weatherData.windSpeed
+  weather.precipitationProbability = weatherData.precipitationProbability
+  weather.humidity = weatherData.humidity
+  weather.condition = weatherData.condition
+  weather.source = weatherData.source
+
+  await weather.save()
+
+  return weather
+}
+
+const safeUpsertHikeWeather = async (hike) => {
+  try {
+    return await upsertHikeWeather(hike)
+  } catch (error) {
+    console.error("Weather service error:", error.message)
+    return null
+  }
+}
+
+const upsertHikeAnalysis = async (hike, weather = null) => {
+  const analysisResult = analyzeHike(hike, weather)
+
+  let analysis = await HikeAnalysis.findOne({
+    where: {
+      hikeId: hike.id,
+    },
+  })
+
+  if (!analysis) {
+    analysis = await HikeAnalysis.create({
+      hikeId: hike.id,
+      difficulty: analysisResult.difficulty,
+      riskLevel: analysisResult.riskLevel,
+      warnings: analysisResult.warnings,
+    })
+
+    return analysis
+  }
+
+  analysis.difficulty = analysisResult.difficulty
+  analysis.riskLevel = analysisResult.riskLevel
+  analysis.warnings = analysisResult.warnings
+
+  await analysis.save()
+
+  return analysis
+}
 
 exports.newHike = async (req, res) => {
   try {
@@ -19,52 +187,7 @@ exports.newHike = async (req, res) => {
       experienceLevel,
     } = req.body
 
-    if (
-      !reqUserId ||
-      !title ||
-      !location ||
-      !hikeStartDate ||
-      !hikeEndDate ||
-      distanceKm === undefined ||
-      elevationGainM === undefined ||
-      durationHours === undefined
-    ) {
-      return res.status(400).json({
-        message: "Required data haven't been provided",
-      })
-    }
-
-    if (distanceKm <= 0 || durationHours <= 0) {
-      return res.status(400).json({
-        message: "Distance and duration must be greater than 0",
-      })
-    }
-
-    if (elevationGainM < 0) {
-      return res.status(400).json({
-        message: "Elevation gain cannot be negative",
-      })
-    }
-
-    if (new Date(hikeEndDate) < new Date(hikeStartDate)) {
-      return res.status(400).json({
-        message: "Hike end date cannot be earlier than start date",
-      })
-    }
-
-    const allowedExperienceLevels = ["beginner", "intermediate", "advanced"]
-
-    if (
-      experienceLevel &&
-      !allowedExperienceLevels.includes(experienceLevel)
-    ) {
-      return res.status(400).json({
-        message: "Invalid experience level",
-      })
-    }
-
-    const hike = await Hike.create({
-      userId: reqUserId,
+    const validationError = validateHikeData({
       title,
       location,
       hikeStartDate,
@@ -75,99 +198,135 @@ exports.newHike = async (req, res) => {
       experienceLevel,
     })
 
-    const analysisResult = analyzeHike(hike)
+    if (validationError) {
+      return res.status(400).json({
+        message: validationError,
+      })
+    }
 
-    const analysis = await HikeAnalysis.create({
-    hikeId: hike.id,
-    difficulty: analysisResult.difficulty,
-    riskLevel: analysisResult.riskLevel,
-    warnings: analysisResult.warnings,
+    let resolvedLocation
+
+    try {
+      resolvedLocation = await resolveLocation(location)
+    } catch (error) {
+      return res.status(400).json({
+        message: error.message,
+      })
+    }
+
+    const hike = await Hike.create({
+      userId: reqUserId,
+      title,
+      location,
+      resolvedLocation: resolvedLocation.label,
+      country: resolvedLocation.country,
+      latitude: resolvedLocation.lat,
+      longitude: resolvedLocation.lon,
+      hikeStartDate,
+      hikeEndDate,
+      distanceKm,
+      elevationGainM,
+      durationHours,
+      experienceLevel,
     })
+
+    const weather = await safeUpsertHikeWeather(hike)
+    const analysis = await upsertHikeAnalysis(hike, weather)
 
     res.status(201).json({
-    hike: {
-        id: hike.id,
-        userId: hike.userId,
-        title: hike.title,
-        location: hike.location,
-        hikeStartDate: hike.hikeStartDate,
-        hikeEndDate: hike.hikeEndDate,
-        distanceKm: hike.distanceKm,
-        elevationGainM: hike.elevationGainM,
-        durationHours: hike.durationHours,
-        experienceLevel: hike.experienceLevel,
-        status: hike.status,
-    },
-    analysis,
+      hike: formatHikeResponse(hike),
+      weather,
+      analysis,
     })
   } catch (error) {
-    res.status(500).json({ message: error.message })
+    res.status(500).json({
+      message: error.message,
+    })
   }
 }
 
 exports.getHikeById = async (req, res) => {
-    try{
-        const reqUserId = req.user.id
-        const { id } = req.params
-        const hike = await Hike.findOne({
-            where: {
-                id,
-                userId: reqUserId,
-                status: { [Op.ne]: "deleted" },
-            },
-            attributes: {
-                exclude: ["createdAt", "updatedAt"],
-            },
-            include: [
-                {
-                model: HikeAnalysis,
-                attributes: {
-                    exclude: ["createdAt", "updatedAt"],
-                },
-                },
-            ],
-            })
-        if(!hike){
-            return res.status(404).json({message: "Hike hasn't been found"})
-        }
+  try {
+    const reqUserId = req.user.id
+    const { id } = req.params
 
-        res.status(200).json({
-        hike
+    const hike = await Hike.findOne({
+      where: {
+        id,
+        userId: reqUserId,
+        status: {
+          [Op.ne]: "deleted",
+        },
+      },
+      attributes: defaultHikeAttributes,
+      include: [
+        {
+          model: HikeAnalysis,
+          attributes: defaultAnalysisAttributes,
+        },
+        {
+          model: HikeWeather,
+          attributes: defaultWeatherAttributes,
+        },
+      ],
     })
-        
-    }catch(e){
-        res.status(500).json({ message: e.message })
+
+    if (!hike) {
+      return res.status(404).json({
+        message: "Hike hasn't been found",
+      })
     }
+
+    res.status(200).json({
+      hike,
+    })
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    })
+  }
 }
 
 exports.getAllMyHikes = async (req, res) => {
-    try{
+  try {
+    const reqUserId = req.user.id
 
-        const reqUserId = req.user.id
-        const hikes = await Hike.findAll({
-            where: {
-                userId: reqUserId, 
-                status: {[Op.ne]:  "deleted"}
-
-            },
-            attributes:{
-                exclude:["createdAt", "updatedAt"]
-            }
-        })
-
-        res.status(200).json({
-            hikes
+    const hikes = await Hike.findAll({
+      where: {
+        userId: reqUserId,
+        status: {
+          [Op.ne]: "deleted",
+        },
+      },
+      attributes: defaultHikeAttributes,
+      include: [
+        {
+          model: HikeAnalysis,
+          attributes: defaultAnalysisAttributes,
+        },
+        {
+          model: HikeWeather,
+          attributes: defaultWeatherAttributes,
+        },
+      ],
+      order: [["hikeStartDate", "ASC"]],
     })
 
-    }catch(e){
-        res.status(500).json({ message: e.message })
-    }
-
+    res.status(200).json({
+      hikes,
+    })
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    })
+  }
 }
 
 exports.updateHikeById = async (req, res) => {
-    try{
+  try {
+    const reqUserId = req.user.id
     const { id } = req.params
+
     const {
       title,
       location,
@@ -177,123 +336,118 @@ exports.updateHikeById = async (req, res) => {
       elevationGainM,
       durationHours,
       experienceLevel,
-      status
+      status,
     } = req.body
-    
-    const reqUserId = req.user.id
+
     const hike = await Hike.findOne({
-    where: {
+      where: {
         id,
         userId: reqUserId,
-        status: { [Op.ne]: "deleted" }
-    },
-    attributes: {
-        exclude: ["createdAt", "updatedAt"],
-    },
+        status: {
+          [Op.ne]: "deleted",
+        },
+      },
     })
-    if(!hike){
-        return res.status(404).json({message: "Hike hasn't been found"})
-    }
 
-    if (
-      !title ||
-      !location ||
-      !hikeStartDate ||
-      !hikeEndDate ||
-      distanceKm === undefined ||
-      elevationGainM === undefined ||
-      durationHours === undefined
-    ) {
-      return res.status(400).json({
-        message: "Required data haven't been provided",
+    if (!hike) {
+      return res.status(404).json({
+        message: "Hike hasn't been found",
       })
     }
 
-    if (distanceKm <= 0 || durationHours <= 0) {
+    const validationError = validateHikeData({
+      title,
+      location,
+      hikeStartDate,
+      hikeEndDate,
+      distanceKm,
+      elevationGainM,
+      durationHours,
+      experienceLevel,
+      status,
+    })
+
+    if (validationError) {
       return res.status(400).json({
-        message: "Distance and duration must be greater than 0",
+        message: validationError,
       })
     }
 
-    if (elevationGainM < 0) {
+    let resolvedLocation
+
+    try {
+      resolvedLocation = await resolveLocation(location)
+    } catch (error) {
       return res.status(400).json({
-        message: "Elevation gain cannot be negative",
+        message: error.message,
       })
     }
 
-    if (new Date(hikeEndDate) < new Date(hikeStartDate)) {
-      return res.status(400).json({
-        message: "Hike end date cannot be earlier than start date",
-      })
-    }
+    hike.title = title
+    hike.location = location
+    hike.resolvedLocation = resolvedLocation.label
+    hike.country = resolvedLocation.country
+    hike.latitude = resolvedLocation.lat
+    hike.longitude = resolvedLocation.lon
+    hike.hikeStartDate = hikeStartDate
+    hike.hikeEndDate = hikeEndDate
+    hike.distanceKm = distanceKm
+    hike.elevationGainM = elevationGainM
+    hike.durationHours = durationHours
+    hike.experienceLevel = experienceLevel
 
-    const allowedExperienceLevels = ["beginner", "intermediate", "advanced"]
-    const allowedStatuses = ["preparing", "started", "finished", "deleted"]
-
-
-    if (
-      experienceLevel &&
-      !allowedExperienceLevels.includes(experienceLevel)
-    ) {
-      return res.status(400).json({
-        message: "Invalid experience level",
-      })
-    }
-
-    if (
-      status &&
-      !allowedStatuses.includes(status)
-    ) {
-      return res.status(400).json({
-        message: "Invalid hike status",
-      })
-    }
-
-    hike.title = title;
-    hike.location  = location
-    hike.hikeStartDate  = hikeStartDate
-    hike.hikeEndDate  = hikeEndDate
-    hike.distanceKm  = distanceKm
-    hike.elevationGainM  = elevationGainM
-    hike.durationHours  = durationHours
-    hike.experienceLevel  = experienceLevel
     if (status) {
-        hike.status = status
+      hike.status = status
     }
 
     await hike.save()
 
-    res.status(200).json({
-    hike
-})
+    const weather = await safeUpsertHikeWeather(hike)
+    const analysis = await upsertHikeAnalysis(hike, weather)
 
-    }catch(e){
-        res.status(500).json({ message: e.message })
-    }
-    
+    res.status(200).json({
+      hike: formatHikeResponse(hike),
+      weather,
+      analysis,
+    })
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    })
+  }
 }
 
-
 exports.deleteHike = async (req, res) => {
-    try{
-        const { id } = req.params
-        const reqUserId = req.user.id
-        const hike = await Hike.findOne({where:{
-            userId: reqUserId,
-            id: id,
-            status: { [Op.ne]: "deleted" },
-        }})
+  try {
+    const reqUserId = req.user.id
+    const { id } = req.params
 
-        if(!hike){
-            return res.status(404).json({message: "Hike hasn't been found"})
-        }
-        hike.status = "deleted"
-        await hike.save()
-        res.status(200).json({
-            message: "Hike has been deleted"
-        })
-    }catch(e){
-        res.status(500).json({ message: e.message })
+    const hike = await Hike.findOne({
+      where: {
+        id,
+        userId: reqUserId,
+        status: {
+          [Op.ne]: "deleted",
+        },
+      },
+    })
+
+    if (!hike) {
+      return res.status(404).json({
+        message: "Hike hasn't been found",
+      })
     }
-    
+
+    hike.status = "deleted"
+
+    await hike.save()
+
+    res.status(200).json({
+      message: "Hike has been deleted",
+    })
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    })
+  }
 }

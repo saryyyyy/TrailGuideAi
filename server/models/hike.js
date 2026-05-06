@@ -10,51 +10,77 @@ const Hike = sequelize.define("Hike", {
 
   userId: {
     type: DataTypes.UUID,
-    allowNull: false
+    allowNull: false,
   },
 
   title: {
     type: DataTypes.STRING,
     allowNull: false,
   },
-    location: {
+
+  // То, что ввёл пользователь
+  location: {
     type: DataTypes.STRING,
     allowNull: false,
   },
 
-    hikeStartDate: {
+  // Нормализованное название из OpenWeather Geocoding
+  resolvedLocation: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
+
+  country: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
+
+  latitude: {
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+
+  longitude: {
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+
+  hikeStartDate: {
     type: DataTypes.DATEONLY,
     allowNull: false,
   },
-    hikeEndDate: {
+
+  hikeEndDate: {
     type: DataTypes.DATEONLY,
     allowNull: false,
   },
-    distanceKm: {
+
+  distanceKm: {
     type: DataTypes.FLOAT,
     allowNull: false,
   },
 
-    elevationGainM: {
+  elevationGainM: {
     type: DataTypes.INTEGER,
     allowNull: false,
   },
 
-    durationHours: {
+  durationHours: {
     type: DataTypes.FLOAT,
     allowNull: false,
   },
-    experienceLevel: {
+
+  experienceLevel: {
     type: DataTypes.ENUM("beginner", "intermediate", "advanced"),
     allowNull: false,
     defaultValue: "beginner",
   },
-    status: {
+
+  status: {
     type: DataTypes.ENUM("preparing", "started", "finished", "deleted"),
     allowNull: false,
     defaultValue: "preparing",
   },
-
 }, {
   timestamps: true,
 })
