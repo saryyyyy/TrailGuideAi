@@ -1,0 +1,23 @@
+{
+  "name": "api-tests",
+  "version": "1.0.0",
+  "description": "",
+  "main": "jest.config.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "jest --runInBand",
+    "test:auth": "jest tests/auth.test.js --runInBand",
+    "test:locations": "jest tests/locations.test.js --runInBand",
+    "test:hikes": "jest tests/hikes.crud.test.js tests/hikes.validation.test.js tests/hikes.security.test.js --runInBand"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.16.0",
+    "dotenv": "^17.4.2",
+    "jest": "^30.3.0"
+  }
+}
