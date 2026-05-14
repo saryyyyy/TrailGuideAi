@@ -10,6 +10,8 @@ const hikeRoutes = require("./routes/hikeRoutes")
 
 const locationRoutes = require("./routes/locationRoutes")
 
+const checklistRoutes = require("./routes/checklistRoutes")
+
 const app = express()
 
 app.use(cors())
@@ -17,11 +19,15 @@ app.use(express.json())
 
 app.use("/api/auth", authRoutes)
 app.use("/api/profile", profileRoutes)
-app.use("/api/", hikeRoutes)
+app.use("/api", hikeRoutes)
 
 app.use("/api", locationRoutes)
 
-sequelize.sync().then(() => {
+app.use("/api", checklistRoutes)
+
+sequelize.sync(
+  //{ force: true }
+).then(() => {
   console.log("Database synced")
 })
 

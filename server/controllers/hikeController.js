@@ -1,8 +1,10 @@
-const { Hike, HikeAnalysis, HikeWeather } = require("../models")
+const { Hike, HikeAnalysis, HikeWeather, ChecklistItem } = require("../models")
 const { Op } = require("sequelize")
+
 const { analyzeHike } = require("../services/hikeAnalysisService")
 const { getWeatherForHike } = require("../services/weatherService")
 const { resolveLocation } = require("../services/locationService")
+const { generateChecklist } = require("../services/checklistService")
 
 const allowedExperienceLevels = ["beginner", "intermediate", "advanced"]
 const allowedStatuses = ["preparing", "started", "finished", "deleted"]
@@ -16,6 +18,10 @@ const defaultAnalysisAttributes = {
 }
 
 const defaultWeatherAttributes = {
+  exclude: ["createdAt", "updatedAt"],
+}
+
+const defaultChecklistAttributes = {
   exclude: ["createdAt", "updatedAt"],
 }
 
@@ -172,6 +178,44 @@ const upsertHikeAnalysis = async (hike, weather = null) => {
   return analysis
 }
 
+const upsertSystemChecklist = async (hike, weather = null, analysis = null) => {
+  const checklistItems = generateChecklist(hike, weather, analysis)
+
+  await ChecklistItem.destroy({
+    where: {
+      hikeId: hike.id,
+      source: "system",
+    },
+  })
+
+  if (checklistItems.length > 0) {
+    await ChecklistItem.bulkCreate(
+      checklistItems.map((item) => ({
+        hikeId: hike.id,
+        title: item.title,
+        reason: item.reason,
+        category: item.category,
+        source: "system",
+        isRequired: item.isRequired,
+        isCompleted: false,
+      }))
+    )
+  }
+
+  const checklist = await ChecklistItem.findAll({
+    where: {
+      hikeId: hike.id,
+    },
+    attributes: defaultChecklistAttributes,
+    order: [
+      ["category", "ASC"],
+      ["title", "ASC"],
+    ],
+  })
+
+  return checklist
+}
+
 exports.newHike = async (req, res) => {
   try {
     const reqUserId = req.user.id
@@ -232,11 +276,13 @@ exports.newHike = async (req, res) => {
 
     const weather = await safeUpsertHikeWeather(hike)
     const analysis = await upsertHikeAnalysis(hike, weather)
+    const checklist = await upsertSystemChecklist(hike, weather, analysis)
 
     res.status(201).json({
       hike: formatHikeResponse(hike),
       weather,
       analysis,
+      checklist,
     })
   } catch (error) {
     res.status(500).json({
@@ -268,6 +314,14 @@ exports.getHikeById = async (req, res) => {
           model: HikeWeather,
           attributes: defaultWeatherAttributes,
         },
+        {
+          model: ChecklistItem,
+          attributes: defaultChecklistAttributes,
+        },
+      ],
+      order: [
+        [ChecklistItem, "category", "ASC"],
+        [ChecklistItem, "title", "ASC"],
       ],
     })
 
@@ -308,8 +362,16 @@ exports.getAllMyHikes = async (req, res) => {
           model: HikeWeather,
           attributes: defaultWeatherAttributes,
         },
+        {
+          model: ChecklistItem,
+          attributes: defaultChecklistAttributes,
+        },
       ],
-      order: [["hikeStartDate", "ASC"]],
+      order: [
+        ["hikeStartDate", "ASC"],
+        [ChecklistItem, "category", "ASC"],
+        [ChecklistItem, "title", "ASC"],
+      ],
     })
 
     res.status(200).json({
@@ -404,11 +466,13 @@ exports.updateHikeById = async (req, res) => {
 
     const weather = await safeUpsertHikeWeather(hike)
     const analysis = await upsertHikeAnalysis(hike, weather)
+    const checklist = await upsertSystemChecklist(hike, weather, analysis)
 
     res.status(200).json({
       hike: formatHikeResponse(hike),
       weather,
       analysis,
+      checklist,
     })
   } catch (error) {
     res.status(500).json({
