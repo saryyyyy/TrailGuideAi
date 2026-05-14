@@ -5,6 +5,7 @@ const Hike = require("./hike")
 const HikeAnalysis = require("./hikeAnalysis")
 const HikeWeather = require("./hikeWeather")
 
+const ChecklistItem = require("./checklistItem")
 const db = {}
 
 db.sequelize = sequelize
@@ -13,6 +14,8 @@ db.User = User
 db.Hike = Hike
 db.HikeAnalysis = HikeAnalysis
 db.HikeWeather = HikeWeather
+
+db.ChecklistItem = ChecklistItem
 
 User.hasMany(Hike, {
   foreignKey: "userId",
@@ -38,6 +41,15 @@ Hike.hasOne(HikeWeather, {
 })
 
 HikeWeather.belongsTo(Hike, {
+  foreignKey: "hikeId",
+})
+
+Hike.hasMany(ChecklistItem, {
+  foreignKey: "hikeId",
+  onDelete: "CASCADE",
+})
+
+ChecklistItem.belongsTo(Hike, {
   foreignKey: "hikeId",
 })
 
