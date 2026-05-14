@@ -100,6 +100,12 @@ exports.addChecklistItem = async (req, res) => {
     const userId = req.user.id
     const { hikeId } = req.params
 
+    if (!isValidUUID(hikeId)) {
+      return res.status(400).json({
+        message: "Invalid hike id",
+      })
+    }
+
     const {
       title,
       reason,

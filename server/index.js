@@ -12,6 +12,8 @@ const locationRoutes = require("./routes/locationRoutes")
 
 const checklistRoutes = require("./routes/checklistRoutes")
 
+const aiRecommendationRoutes = require("./routes/aiRecommendationRoutes")
+
 const app = express()
 
 app.use(cors())
@@ -24,6 +26,10 @@ app.use("/api", hikeRoutes)
 app.use("/api", locationRoutes)
 
 app.use("/api", checklistRoutes)
+
+app.use("/api", aiRecommendationRoutes)
+
+
 
 sequelize.sync(
   //{ force: true }
