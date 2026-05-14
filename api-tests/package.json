@@ -10,7 +10,8 @@
     "test": "jest --runInBand",
     "test:auth": "jest tests/auth.test.js --runInBand",
     "test:locations": "jest tests/locations.test.js --runInBand",
-    "test:hikes": "jest tests/hikes.crud.test.js tests/hikes.validation.test.js tests/hikes.security.test.js --runInBand"
+    "test:hikes": "jest tests/hikes.crud.test.js tests/hikes.validation.test.js tests/hikes.security.test.js --runInBand",
+    "test:checklist": "jest tests/checklist.test.js --runInBand"
   },
   "keywords": [],
   "author": "",
