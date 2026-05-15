@@ -1,40 +1,27 @@
-import { useState } from "react"
-import Register from "./components/Register"
-import Login from "./components/Login"
-import Profile from "./components/Profile"
-import styles from "./App.module.css"
+import { Navigate, Route, Routes } from "react-router-dom"
+import ProtectedRoute from "./components/layout/ProtectedRoute"
+import AppLayout from "./components/layout/AppLayout"
+import LoginPage from "./pages/LoginPage"
+import RegisterPage from "./pages/RegisterPage"
+import HikesPage from "./pages/HikesPage"
+import ProfilePage from "./pages/ProfilePage"
 
-function App() {
-  const [token, setToken] = useState("")
-  const [isLogin, setisLogin] = useState(true)
-
+const App = () => {
   return (
-    <div className={styles.container}>
-      <h1>TrailGuide AI</h1>
+    <Routes>
+      <Route path="/" element={<Navigate to="/hikes" replace />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
 
-      <div className={styles.switchContainer}>
-        <button
-          className={`${styles.switchButton} ${isLogin ? styles.active : ""}`}
-          onClick={() => setisLogin(true)}
-        >
-          Login
-        </button>
-        <button
-          className={`${styles.switchButton} ${!isLogin ? styles.active : ""}`}
-          onClick={() => setisLogin(false)}
-        >
-          Register
-        </button>
-      </div>
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route path="/hikes" element={<HikesPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
+      </Route>
 
-      {isLogin ? (
-        <Login setToken={setToken} />
-      ) : (
-        <Register />
-      )}
-
-      <Profile token={token} />
-    </div>
+      <Route path="*" element={<Navigate to="/hikes" replace />} />
+    </Routes>
   )
 }
 
