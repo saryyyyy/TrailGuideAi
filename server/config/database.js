@@ -2,20 +2,24 @@ require("dotenv").config()
 
 const { Sequelize } = require("sequelize")
 
-const isProduction = process.env.NODE_ENV === "production"
+const databaseUrl = process.env.DATABASE_URL
 
-const sequelize = process.env.DATABASE_URL
-  ? new Sequelize(process.env.DATABASE_URL, {
+const isLocalDatabaseUrl =
+  databaseUrl &&
+  (databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1"))
+
+const sequelize = databaseUrl
+  ? new Sequelize(databaseUrl, {
       dialect: "postgres",
       logging: false,
-      dialectOptions: isProduction
-        ? {
+      dialectOptions: isLocalDatabaseUrl
+        ? {}
+        : {
             ssl: {
               require: true,
               rejectUnauthorized: false,
             },
-          }
-        : {},
+          },
     })
   : new Sequelize(
       process.env.DB_NAME,
@@ -26,6 +30,7 @@ const sequelize = process.env.DATABASE_URL
         port: process.env.DB_PORT || 5432,
         dialect: "postgres",
         logging: false,
+        
       }
     )
 
