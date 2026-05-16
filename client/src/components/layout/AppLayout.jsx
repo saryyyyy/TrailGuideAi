@@ -16,29 +16,41 @@ const AppLayout = () => {
         <div className="container topbar-inner">
           <Link className="brand" to="/hikes">
             <div className="brand-mark">▲</div>
-            <div>
-              <div>TrailGuide AI</div>
-              <div className="brand-sub">Планування туристичних походів</div>
+
+            <div className="brand-title">
+              <strong>TrailGuide AI</strong>
+              <span className="brand-sub">
+                Планування туристичних походів
+              </span>
             </div>
           </Link>
 
-                <nav className="nav">
-          <NavLink to="/hikes" end>
-            Мої походи
-          </NavLink>
+          <nav className="nav">
+            <NavLink to="/hikes" end>
+              Мої походи
+            </NavLink>
 
-          <NavLink to="/hikes/new">
-            Створити похід
-          </NavLink>
+            <NavLink to="/hikes/new">
+              Створити похід
+            </NavLink>
 
-          <NavLink to="/profile">
-            Профіль
-          </NavLink>
-        </nav>
+            <NavLink to="/profile">
+              Профіль
+            </NavLink>
+          </nav>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <span className="brand-sub">{user?.email}</span>
-            <button className="btn btn-ghost" onClick={handleLogout}>
+          <div className="topbar-actions">
+            {user?.email && (
+              <span className="topbar-email">
+                {user.email}
+              </span>
+            )}
+
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={handleLogout}
+            >
               Вийти
             </button>
           </div>

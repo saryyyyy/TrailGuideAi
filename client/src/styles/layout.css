@@ -16,25 +16,25 @@
   top: 0;
   z-index: 20;
   backdrop-filter: blur(14px);
-  background: rgba(244, 251, 247, 0.86);
+  background: rgba(244, 251, 247, 0.9);
   border-bottom: 1px solid rgba(9, 20, 19, 0.06);
 }
 
 .topbar-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 78px;
+  gap: 18px;
+  min-height: 72px;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-width: 0;
   font-weight: 700;
   letter-spacing: -0.02em;
+  min-width: 0;
 }
 
 .brand-mark {
@@ -54,21 +54,24 @@
   font-size: 12px;
   color: var(--muted);
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .nav {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .nav a {
-  padding: 12px 16px;
+  padding: 11px 15px;
   border-radius: 999px;
   color: var(--muted);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -154,4 +157,22 @@
   grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
   gap: 18px;
   align-items: flex-start;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.topbar-email {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
