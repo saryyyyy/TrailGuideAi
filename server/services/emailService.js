@@ -1,31 +1,18 @@
-const nodemailer = require("nodemailer")
+const { Resend } = require("resend")
 
-const createTransporter = () => {
-  return nodemailer.createTransport({
-    host: process.env.EMAIL_HOST,
-    port: Number(process.env.EMAIL_PORT || 587),
-    secure: process.env.EMAIL_SECURE === "true",
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  })
+const getResendClient = () => {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is not configured")
+  }
+
+  return new Resend(process.env.RESEND_API_KEY)
 }
 
 const sendVerificationEmail = async ({ to, code }) => {
-  if (
-    !process.env.EMAIL_HOST ||
-    !process.env.EMAIL_USER ||
-    !process.env.EMAIL_PASSWORD
-  ) {
-    console.warn("Email service is not configured. Verification code:", code)
-    return
-  }
+  const resend = getResendClient()
 
-  const transporter = createTransporter()
-
-  await transporter.sendMail({
-    from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
+  const result = await resend.emails.send({
+    from: process.env.EMAIL_FROM || "TrailGuide AI <onboarding@resend.dev>",
     to,
     subject: "Підтвердження email у TrailGuide AI",
     text: `Ваш код підтвердження TrailGuide AI: ${code}. Код дійсний протягом 15 хвилин.`,
@@ -46,6 +33,17 @@ const sendVerificationEmail = async ({ to, code }) => {
       </div>
     `,
   })
+
+  if (result.error) {
+    throw new Error(result.error.message)
+  }
+
+  console.log("Verification email sent:", {
+    id: result.data?.id,
+    to,
+  })
+
+  return result.data
 }
 
 module.exports = {

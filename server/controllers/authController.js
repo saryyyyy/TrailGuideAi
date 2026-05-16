@@ -68,15 +68,30 @@ exports.register = async (req, res) => {
       emailVerificationExpiresAt: getVerificationExpiresAt(),
     })
 
-    await sendVerificationEmail({
-      to: user.email,
-      code: verificationCode,
+    try {
+  await sendVerificationEmail({
+    to: user.email,
+    code: verificationCode,
+  })
+  } catch (emailError) {
+    await user.destroy()
+
+    console.error("Failed to send verification email:", {
+      message: emailError.message,
+      code: emailError.code,
+      response: emailError.response,
+      responseCode: emailError.responseCode,
     })
 
-    return res.status(201).json({
-      message: "User has been created. Please verify your email.",
-      user: getPublicUser(user),
+    return res.status(500).json({
+      message: "Verification email couldn't be sent. Please try again later.",
     })
+  }
+
+  return res.status(201).json({
+  message: "User has been created. Please verify your email.",
+  user: getPublicUser(user),
+})
   } catch (error) {
     return res.status(500).json({
       message: error.message,
