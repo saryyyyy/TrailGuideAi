@@ -22,11 +22,19 @@ const AppLayout = () => {
             </div>
           </Link>
 
-          <nav className="nav">
-            <NavLink to="/hikes">Мої походи</NavLink>
-            <NavLink to="/hikes/new">Створити похід</NavLink>
-            <NavLink to="/profile">Профіль</NavLink>
-          </nav>
+                <nav className="nav">
+          <NavLink to="/hikes" end>
+            Мої походи
+          </NavLink>
+
+          <NavLink to="/hikes/new">
+            Створити похід
+          </NavLink>
+
+          <NavLink to="/profile">
+            Профіль
+          </NavLink>
+        </nav>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <span className="brand-sub">{user?.email}</span>
