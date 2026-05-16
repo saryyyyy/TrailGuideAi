@@ -37,6 +37,11 @@ app.use(
 
 app.use(express.json())
 
+app.use((req, res, next) => {
+  console.log(`[REQUEST] ${req.method} ${req.originalUrl}`)
+  next()
+})
+
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "ok",
@@ -51,6 +56,7 @@ app.use("/api", hikeRoutes)
 app.use("/api", locationRoutes)
 app.use("/api", checklistRoutes)
 app.use("/api", aiRecommendationRoutes)
+
 
 const PORT = process.env.PORT || 5000
 
