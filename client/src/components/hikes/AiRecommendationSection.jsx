@@ -3,7 +3,6 @@ import {
   generateAiRecommendation,
   getAiRecommendationByHikeId,
 } from "../../api/aiRecommendationApi"
-
 import { useToast } from "../../context/ToastContext"
 
 const getRecommendationFromResponse = (data) => {
@@ -16,10 +15,9 @@ const getRecommendationFromResponse = (data) => {
   )
 }
 
-const toast = useToast()
-
 const AiRecommendationSection = ({ hikeId }) => {
   const queryClient = useQueryClient()
+  const toast = useToast()
 
   const {
     data,
@@ -35,19 +33,19 @@ const AiRecommendationSection = ({ hikeId }) => {
 
   const recommendation = getRecommendationFromResponse(data)
 
-    const generateMutation = useMutation({
+  const generateMutation = useMutation({
     mutationFn: () => generateAiRecommendation(hikeId),
     onSuccess: (responseData) => {
-        queryClient.setQueryData(["ai-recommendation", hikeId], responseData)
-        toast.success("AI-рекомендацію сформовано")
+      queryClient.setQueryData(["ai-recommendation", hikeId], responseData)
+      toast.success("AI-рекомендацію сформовано")
     },
     onError: (error) => {
-        toast.error(
+      toast.error(
         error?.response?.data?.message ||
-            "Не вдалося згенерувати AI-рекомендацію"
-        )
+          "Не вдалося згенерувати AI-рекомендацію"
+      )
     },
-    })
+  })
 
   const generatedRecommendation = getRecommendationFromResponse(
     generateMutation.data
@@ -88,13 +86,6 @@ const AiRecommendationSection = ({ hikeId }) => {
                 : "Згенерувати рекомендацію"}
           </button>
         </div>
-
-        {generateMutation.isError && (
-          <div className="alert alert-error" style={{ marginTop: 18 }}>
-            {generateMutation.error?.response?.data?.message ||
-              "Не вдалося згенерувати AI-рекомендацію"}
-          </div>
-        )}
 
         <div className="ai-card-body">
           <div className="ai-summary">
@@ -156,9 +147,7 @@ const AiRecommendationSection = ({ hikeId }) => {
                   )}
                 </div>
 
-                <div className="ai-text">
-                  {activeRecommendation.content}
-                </div>
+                <div className="ai-text">{activeRecommendation.content}</div>
               </div>
             )}
           </div>
