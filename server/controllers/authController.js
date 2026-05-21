@@ -4,6 +4,8 @@ const User = require("../models/user")
 
 const {
   generateVerificationCode,
+  hashVerificationCode,
+  compareVerificationCode,
   getVerificationExpiresAt,
 } = require("../utils/emailVerification")
 
@@ -58,40 +60,42 @@ exports.register = async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10)
+
     const verificationCode = generateVerificationCode()
+    const verificationCodeHash = await hashVerificationCode(verificationCode)
 
     const user = await User.create({
       email: normalizedEmail,
       password: hashedPassword,
       isEmailVerified: false,
-      emailVerificationCode: verificationCode,
+      emailVerificationCodeHash: verificationCodeHash,
       emailVerificationExpiresAt: getVerificationExpiresAt(),
     })
 
     try {
-  await sendVerificationEmail({
-    to: user.email,
-    code: verificationCode,
-  })
-  } catch (emailError) {
-    await user.destroy()
+      await sendVerificationEmail({
+        to: user.email,
+        code: verificationCode,
+      })
+    } catch (emailError) {
+      await user.destroy()
 
-    console.error("Failed to send verification email:", {
-      message: emailError.message,
-      code: emailError.code,
-      response: emailError.response,
-      responseCode: emailError.responseCode,
+      console.error("Failed to send verification email:", {
+        message: emailError.message,
+        code: emailError.code,
+        response: emailError.response,
+        responseCode: emailError.responseCode,
+      })
+
+      return res.status(500).json({
+        message: "Verification email couldn't be sent. Please try again later.",
+      })
+    }
+
+    return res.status(201).json({
+      message: "User has been created. Please verify your email.",
+      user: getPublicUser(user),
     })
-
-    return res.status(500).json({
-      message: "Verification email couldn't be sent. Please try again later.",
-    })
-  }
-
-  return res.status(201).json({
-  message: "User has been created. Please verify your email.",
-  user: getPublicUser(user),
-})
   } catch (error) {
     return res.status(500).json({
       message: error.message,
@@ -188,15 +192,6 @@ exports.verifyEmail = async (req, res) => {
     }
 
     if (
-      !user.emailVerificationCode ||
-      user.emailVerificationCode !== normalizedCode
-    ) {
-      return res.status(400).json({
-        message: "Invalid verification code",
-      })
-    }
-
-    if (
       !user.emailVerificationExpiresAt ||
       new Date(user.emailVerificationExpiresAt).getTime() < Date.now()
     ) {
@@ -205,8 +200,19 @@ exports.verifyEmail = async (req, res) => {
       })
     }
 
+    const isCodeValid = await compareVerificationCode(
+      normalizedCode,
+      user.emailVerificationCodeHash
+    )
+
+    if (!isCodeValid) {
+      return res.status(400).json({
+        message: "Invalid verification code",
+      })
+    }
+
     user.isEmailVerified = true
-    user.emailVerificationCode = null
+    user.emailVerificationCodeHash = null
     user.emailVerificationExpiresAt = null
 
     await user.save()
@@ -256,16 +262,30 @@ exports.resendVerificationCode = async (req, res) => {
     }
 
     const verificationCode = generateVerificationCode()
+    const verificationCodeHash = await hashVerificationCode(verificationCode)
 
-    user.emailVerificationCode = verificationCode
+    user.emailVerificationCodeHash = verificationCodeHash
     user.emailVerificationExpiresAt = getVerificationExpiresAt()
 
     await user.save()
 
-    await sendVerificationEmail({
-      to: user.email,
-      code: verificationCode,
-    })
+    try {
+      await sendVerificationEmail({
+        to: user.email,
+        code: verificationCode,
+      })
+    } catch (emailError) {
+      console.error("Failed to resend verification email:", {
+        message: emailError.message,
+        code: emailError.code,
+        response: emailError.response,
+        responseCode: emailError.responseCode,
+      })
+
+      return res.status(500).json({
+        message: "Verification email couldn't be sent. Please try again later.",
+      })
+    }
 
     return res.status(200).json({
       message: "Verification code has been sent",
