@@ -16,7 +16,7 @@ const User = sequelize.define("User", {
 
   password: {
     type: DataTypes.STRING,
-    allowNull: false,
+    allowNull: true,
   },
 
   isEmailVerified: {
@@ -33,6 +33,18 @@ const User = sequelize.define("User", {
   emailVerificationExpiresAt: {
     type: DataTypes.DATE,
     allowNull: true,
+  },
+
+  googleId: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    unique: true,
+  },
+
+  authProvider: {
+    type: DataTypes.ENUM("local", "google"),
+    allowNull: false,
+    defaultValue: "local",
   },
 }, {
   timestamps: true,

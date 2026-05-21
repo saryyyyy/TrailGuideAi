@@ -2,6 +2,8 @@ const bcrypt = require("bcrypt")
 const jwt = require("jsonwebtoken")
 const User = require("../models/user")
 
+const { verifyGoogleIdToken } = require("../services/googleAuthService")
+
 const {
   generateVerificationCode,
   hashVerificationCode,
@@ -9,9 +11,7 @@ const {
   getVerificationExpiresAt,
 } = require("../utils/emailVerification")
 
-const {
-  sendVerificationEmail,
-} = require("../services/emailService")
+const { sendVerificationEmail } = require("../services/emailService")
 
 const createToken = (user) => {
   return jwt.sign(
@@ -26,6 +26,7 @@ const getPublicUser = (user) => {
     id: user.id,
     email: user.email,
     isEmailVerified: user.isEmailVerified,
+    authProvider: user.authProvider,
   }
 }
 
@@ -70,6 +71,8 @@ exports.register = async (req, res) => {
       isEmailVerified: false,
       emailVerificationCodeHash: verificationCodeHash,
       emailVerificationExpiresAt: getVerificationExpiresAt(),
+      googleId: null,
+      authProvider: "local",
     })
 
     try {
@@ -124,6 +127,13 @@ exports.login = async (req, res) => {
     if (!user) {
       return res.status(400).json({
         message: "Invalid email or password",
+      })
+    }
+
+    if (!user.password) {
+      return res.status(400).json({
+        message: "This account uses Google sign-in. Please continue with Google.",
+        code: "GOOGLE_ACCOUNT",
       })
     }
 
@@ -293,6 +303,80 @@ exports.resendVerificationCode = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       message: error.message,
+    })
+  }
+}
+
+exports.googleLogin = async (req, res) => {
+  try {
+    const { credential } = req.body
+
+    if (!credential) {
+      return res.status(400).json({
+        message: "Google credential is required",
+      })
+    }
+
+    const googleUser = await verifyGoogleIdToken(credential)
+
+    let user = await User.findOne({
+      where: {
+        googleId: googleUser.googleId,
+      },
+    })
+
+    if (!user) {
+      user = await User.findOne({
+        where: {
+          email: googleUser.email,
+        },
+      })
+    }
+
+    if (!user) {
+      user = await User.create({
+        email: googleUser.email,
+        password: null,
+        isEmailVerified: true,
+        emailVerificationCodeHash: null,
+        emailVerificationExpiresAt: null,
+        googleId: googleUser.googleId,
+        authProvider: "google",
+      })
+    } else {
+      let shouldSave = false
+
+      if (!user.googleId) {
+        user.googleId = googleUser.googleId
+        shouldSave = true
+      }
+
+      if (!user.isEmailVerified) {
+        user.isEmailVerified = true
+        user.emailVerificationCodeHash = null
+        user.emailVerificationExpiresAt = null
+        shouldSave = true
+      }
+
+      if (user.authProvider !== "google") {
+        user.authProvider = "google"
+        shouldSave = true
+      }
+
+      if (shouldSave) {
+        await user.save()
+      }
+    }
+
+    const token = createToken(user)
+
+    return res.status(200).json({
+      user: getPublicUser(user),
+      token,
+    })
+  } catch (error) {
+    return res.status(401).json({
+      message: error.message || "Google authentication failed",
     })
   }
 }
