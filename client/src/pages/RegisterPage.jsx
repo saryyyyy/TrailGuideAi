@@ -1,11 +1,11 @@
 import { Link, useNavigate } from "react-router-dom"
 import { useState } from "react"
 import { registerUser } from "../api/authApi"
-import { useAuth } from "../context/AuthContext"
+import GoogleAuthButton from "../components/auth/GoogleAuthButton"
+import AuthShell from "../components/auth/AuthShell"
 
 const RegisterPage = () => {
   const navigate = useNavigate()
-  const { login } = useAuth()
 
   const [form, setForm] = useState({
     email: "",
@@ -26,75 +26,101 @@ const RegisterPage = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+
     setError("")
     setLoading(true)
 
     try {
       const data = await registerUser(form)
 
-      login({
-        token: data.token,
-        user: data.user,
+      navigate("/verify-email", {
+        state: {
+          email: data.user?.email || form.email,
+        },
       })
-
-      navigate("/hikes")
     } catch (error) {
-      setError(error.response?.data?.message || "Registration failed")
+      setError(error.response?.data?.message || "Не вдалося створити акаунт")
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="auth-page">
-      <div className="container">
-        <div className="auth-card">
-          <div className="auth-head">
-            <div className="badge badge-soft" style={{ marginBottom: 16 }}>
-              TrailGuide AI
-            </div>
-            <h1>Створити акаунт</h1>
-            <p>Зареєструйтеся, щоб створювати походи, керувати чек-листами та зберігати AI-рекомендації.</p>
+    <AuthShell
+      title="Створіть власний центр підготовки до походів"
+      description="Зберігайте маршрути, отримуйте погодний аналіз, формуйте чек-листи та використовуйте AI-рекомендації для безпечнішої підготовки."
+    >
+      <div className="auth-card auth-card-compact">
+        <div className="auth-head">
+          <div className="badge badge-soft" style={{ marginBottom: 16 }}>
+            Новий акаунт
           </div>
 
-          {error && <div className="alert alert-error" style={{ marginBottom: 18 }}>{error}</div>}
+          <h1>Почнімо планування</h1>
 
-          <form className="auth-form" onSubmit={handleSubmit}>
-            <label className="form-group">
-              <span className="label">Email</span>
-              <input
-                className="field"
-                type="email"
-                name="email"
-                value={form.email}
-                onChange={handleChange}
-                required
-              />
-            </label>
+          <p>
+            Зареєструйтеся через email або швидко продовжіть через Google.
+          </p>
+        </div>
 
-            <label className="form-group">
-              <span className="label">Пароль</span>
-              <input
-                className="field"
-                type="password"
-                name="password"
-                value={form.password}
-                onChange={handleChange}
-                required
-              />
-            </label>
-
-            <button className="btn btn-primary" type="submit" disabled={loading}>
-              {loading ? "Створення..." : "Зареєструватися"}
-            </button>
-          </form>
-
-          <div className="auth-footer">
-            Уже є акаунт? <Link to="/login" style={{ color: "var(--primary)", fontWeight: 700 }}>Увійти</Link>
+        {error && (
+          <div className="alert alert-error" style={{ marginBottom: 18 }}>
+            {error}
           </div>
+        )}
+
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <label className="form-group">
+            <span className="label">Email</span>
+
+            <input
+              className="field"
+              type="email"
+              name="email"
+              value={form.email}
+              onChange={handleChange}
+              placeholder="you@example.com"
+              required
+            />
+          </label>
+
+          <label className="form-group">
+            <span className="label">Пароль</span>
+
+            <input
+              className="field"
+              type="password"
+              name="password"
+              value={form.password}
+              onChange={handleChange}
+              placeholder="Мінімум 6 символів"
+              required
+              minLength={6}
+            />
+          </label>
+
+          <button className="btn btn-primary" type="submit" disabled={loading}>
+            {loading ? "Створення..." : "Зареєструватися"}
+          </button>
+
+          <div className="auth-divider">
+            <span>або</span>
+          </div>
+
+          <GoogleAuthButton />
+        </form>
+
+        <div className="auth-footer">
+          Уже є акаунт?{" "}
+          <Link
+            to="/login"
+            style={{ color: "var(--primary)", fontWeight: 800 }}
+          >
+            Увійти
+          </Link>
         </div>
       </div>
-    </div>
+    </AuthShell>
   )
 }
 

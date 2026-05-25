@@ -1,0 +1,85 @@
+.aurora-page {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(176, 228, 204, 0.45), transparent 32%),
+    radial-gradient(circle at 80% 0%, rgba(64, 138, 113, 0.34), transparent 30%),
+    linear-gradient(180deg, #eef8f3 0%, #f8fcfa 100%);
+}
+
+.aurora-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.aurora-gradient {
+  position: absolute;
+  inset: -20%;
+  background:
+    repeating-linear-gradient(
+      100deg,
+      rgba(16, 185, 129, 0.08) 0%,
+      rgba(52, 211, 153, 0.14) 12%,
+      rgba(110, 231, 183, 0.18) 20%,
+      rgba(45, 212, 191, 0.12) 28%,
+      rgba(20, 184, 166, 0.08) 36%
+    ),
+    radial-gradient(circle at 80% 10%, rgba(64, 138, 113, 0.26), transparent 34%),
+    radial-gradient(circle at 15% 80%, rgba(176, 228, 204, 0.36), transparent 34%);
+  filter: blur(18px);
+  opacity: 0.95;
+  animation: aurora-move 18s linear infinite;
+  transform: translate3d(0, 0, 0);
+}
+
+.aurora-gradient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 70% 0%, rgba(255, 255, 255, 0.78), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(248, 252, 250, 0.72));
+}
+
+.aurora-content {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 0;
+}
+
+@keyframes aurora-move {
+  0% {
+    transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1);
+  }
+
+  50% {
+    transform: translate3d(4%, 3%, 0) rotate(2deg) scale(1.04);
+  }
+
+  100% {
+    transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-gradient {
+    animation: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .aurora-content {
+    padding: 18px 0;
+  }
+
+  .aurora-gradient {
+    filter: blur(14px);
+    opacity: 0.8;
+  }
+}
